@@ -1,0 +1,103 @@
+// use prisma-8
+
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  INCOMPLETE
+  ABSENT
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model Department {
+  id        String     @id @onCreate(cuid(2))
+  name      String     @unique
+  employees Employee[]
+}
+
+model Employee {
+  id            String         @id @onCreate(cuid(2))
+  email         String         @unique
+  passwordHash  String
+  name          String
+  role          Role           @default(EMPLOYEE)
+  isActive      Boolean        @default(true)
+  departmentId  String
+  department    Department     @relation(fields: [departmentId], references: [id])
+  managerId     String?
+  manager       Employee?      @relation("Reports", fields: [managerId], references: [id])
+  reports       Employee[]     @relation("Reports")
+  attendance    Attendance[]
+  leaveRequests LeaveRequest[] @relation("Requester")
+  decisions     LeaveRequest[] @relation("Decider")
+  balances      LeaveBalance[]
+  createdAt     DateTime       @default(now())
+}
+
+model Attendance {
+  id         String           @id @onCreate(cuid(2))
+  employeeId String
+  employee   Employee         @relation(fields: [employeeId], references: [id])
+  date       Date
+  checkIn    DateTime?
+  checkOut   DateTime?
+  status     AttendanceStatus @default(PRESENT)
+
+  @@unique([employeeId, date])
+}
+
+model LeaveType {
+  id         String         @id @onCreate(cuid(2))
+  name       String         @unique
+  yearlyDays Int
+  requests   LeaveRequest[]
+  balances   LeaveBalance[]
+}
+
+model LeaveBalance {
+  id          String    @id @onCreate(cuid(2))
+  employeeId  String
+  leaveTypeId String
+  year        Int
+  usedDays    Int       @default(0)
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@unique([employeeId, leaveTypeId, year])
+}
+
+model LeaveRequest {
+  id          String      @id @onCreate(cuid(2))
+  employeeId  String
+  leaveTypeId String
+  startDate   Date
+  endDate     Date
+  days        Int
+  reason      String?
+  status      LeaveStatus @default(PENDING)
+  decidedById String?
+  decidedAt   DateTime?
+  employee    Employee    @relation("Requester", fields: [employeeId], references: [id])
+  decidedBy   Employee?   @relation("Decider", fields: [decidedById], references: [id])
+  leaveType   LeaveType   @relation(fields: [leaveTypeId], references: [id])
+  createdAt   DateTime    @default(now())
+
+  @@index([employeeId, status])
+}
+
+model Holiday {
+  id   String @id @onCreate(cuid(2))
+  date Date   @unique
+  name String
+}
